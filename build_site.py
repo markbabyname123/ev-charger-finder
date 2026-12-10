@@ -384,6 +384,7 @@ q.addEventListener('input',run);var m=location.search.match(/[?&]q=([^&]+)/);if(
     (DIST / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#064e3b"/><path d="M36 8 16 36h14l-4 20 22-30H34z" fill="#fbbf24"/></svg>')
     search.sort(key=lambda x: -x[2])
     (DIST / "search.json").write_text(json.dumps(search, separators=(",", ":")))
+    (DIST / "googlea5fec50d95725a24.html").write_text("google-site-verification: googlea5fec50d95725a24.html")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
     (DIST / "ads.txt").write_text("# ads.txt placeholder: AdSense is not set up yet.\n# When approved, add: google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0\n")
     (DIST / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY)
