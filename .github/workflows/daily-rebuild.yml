@@ -1,0 +1,47 @@
+# Rebuilds EV Charger Finder from the U.S. DOE AFDC station data and deploys it to Cloudflare Pages.
+# Runs entirely on GitHub + Cloudflare; nothing depends on any personal computer.
+name: Daily rebuild and deploy
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: write   # keepalive
+concurrency:
+  group: rebuild-deploy
+  cancel-in-progress: false
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build site (live AFDC data; falls back to committed snapshot if the API is down)
+        env:
+          NREL_API_KEY: ${{ secrets.NREL_API_KEY }}   # optional; DEMO_KEY is used when empty
+        run: python build_site.py
+      - name: Deploy to Cloudflare Pages
+        if: env.CF_TOKEN_SET == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=ev-charger-finder --branch=main --commit-dirty=true
+      - name: Deploy skipped (CLOUDFLARE_API_TOKEN repo secret not set)
+        if: env.CF_TOKEN_SET != 'true'
+        run: echo "::warning::CLOUDFLARE_API_TOKEN secret is not set, so the site was built but not deployed."
+      - name: Notify IndexNow
+        if: env.CF_TOKEN_SET == 'true'
+        continue-on-error: true
+        run: python indexnow.py
+      - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily-rebuild.yml/enable" || true
